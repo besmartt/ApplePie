@@ -31,7 +31,8 @@ import zipfile
 import functools
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
-ctypes.windll.shcore.SetProcessDpiAwareness(0)
+if sys.platform == "win32":
+    ctypes.windll.shcore.SetProcessDpiAwareness(0)
 
 version = "0.1.0"
 

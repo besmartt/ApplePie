@@ -1,0 +1,39 @@
+name: Build Windows executable
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install nuitka==4.1.2
+
+      - name: Build applepie.exe
+        shell: pwsh
+        run: python build_exe.py --smoke-test --skip-install
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: applepie-windows-x64
+          path: applepie.exe
+          if-no-files-found: error
+          retention-days: 30
