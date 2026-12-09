@@ -4,10 +4,13 @@
 # state (web_state in new_applepie.py) over a small JSON API.
 
 import os
+import re
 import socket
 import threading
+from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
+from resources import OfficialAppleIPSWProvider, ResourceCoordinator, ResourceManager
 
 _base = os.path.dirname(os.path.abspath(__file__))
 _ui = None
@@ -15,6 +18,15 @@ _state = None
 _lock = threading.Lock()
 
 app = Flask(__name__)
+_resource_coordinator = ResourceCoordinator(
+    OfficialAppleIPSWProvider(),
+    ResourceManager(Path(os.environ.get(
+        "APPLEPIE_RESOURCE_CACHE",
+        os.path.join(os.path.expanduser("~"), ".applepie", "resources"),
+    ))),
+)
+_RESOURCE_MODEL = re.compile(r"^(?:iPhone|iPad|iPod|Watch|Mac)[A-Za-z0-9]+,[0-9]+$")
+_RESOURCE_IOS = re.compile(r"^[0-9]+(?:\.[0-9]+){1,2}$")
 
 
 def _find_port(start: int = 8080, tries: int = 5) -> int:
@@ -101,6 +113,7 @@ def api_preview():
             "connected": True,
             "device_name": "iPhone 17 Pro",
             "device_info": "iOS Version: 26.1, Supported",
+            "product_type": "iPhone18,2",
             "udid": "UDID: 00008130-001E14410A30001E",
             "activation": "Activation state: No",
             "ios": "iOS Version: 26.1",
@@ -138,6 +151,7 @@ def api_preview():
             _state["connected"] = False
             _state["device_name"] = ""
             _state["device_info"] = ""
+            _state["product_type"] = ""
             _state["udid"] = ""
             _state["activation"] = ""
             _state["ios"] = ""
@@ -184,6 +198,34 @@ def api_apply_firewall():
     if _ui is None:
         return jsonify({"ok": False, "error": "engine not ready"})
     return jsonify(_ui.apply_firewall_rule())
+
+
+@app.route("/api/resources/status")
+def api_resources_status():
+    """Resolve official signed IPSWs and start downloads; no device mutations."""
+    model = request.args.get("model", "")
+    ios_version = request.args.get("ios", "")
+    if not _RESOURCE_MODEL.fullmatch(model) or not _RESOURCE_IOS.fullmatch(ios_version):
+        return jsonify({"ok": False, "error": "A valid device model and iOS version are required."}), 400
+    if _resource_coordinator is None:
+        return jsonify({"ok": False, "error": "Resource manager is unavailable."}), 503
+    try:
+        return jsonify(_resource_coordinator.resolve(model, ios_version, download=True))
+    except Exception as error:
+        return jsonify({"ok": False, "state": "error", "error": str(error)}), 502
+
+
+@app.route("/api/resources/download", methods=["POST"])
+def api_resources_download():
+    data = request.get_json(silent=True) or {}
+    model = data.get("model", "")
+    ios_version = data.get("ios", "")
+    if not _RESOURCE_MODEL.fullmatch(model) or not _RESOURCE_IOS.fullmatch(ios_version):
+        return jsonify({"ok": False, "error": "A valid device model and iOS version are required."}), 400
+    try:
+        return jsonify(_resource_coordinator.resolve(model, ios_version, download=True)), 202
+    except Exception as error:
+        return jsonify({"ok": False, "state": "error", "error": str(error)}), 502
 
 
 @app.route("/api/pause-scan", methods=["POST"])

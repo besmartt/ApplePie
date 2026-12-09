@@ -54,6 +54,7 @@ web_state = {
     "scan_paused": False,
     "device_name": "",
     "device_info": "",
+    "product_type": "",
     "udid": "",
     "activation": "",
     "ios": "",
@@ -1448,6 +1449,7 @@ class ApplePieEngine(object):
 
             self.iOS = f"{ProductVersion}"
             self._web(device_name=DeviceName or "Unknown device",
+                      product_type=ProductType,
                       udid=f"UDID: {UDID}",
                       ios=f"iOS Version: {ProductVersion or 'Unknown'}")
             if ActivationState == "Activated":

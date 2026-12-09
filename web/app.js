@@ -4,6 +4,8 @@
 const $ = (sel) => document.querySelector(sel);
 let lastLogs = 0;
 let lastLogText = null;
+let resourceKey = null;
+let resourcePollAt = 0;
 
 async function fetchStatus() {
   try {
@@ -105,10 +107,36 @@ function render(state) {
   }
 }
 
+async function pollResources(state) {
+  if (!state.connected || !state.supported || !state.udid || !state.ios) return;
+  const model = state.product_type;
+  const ios = (state.ios.match(/[0-9]+(?:\.[0-9]+){1,2}/) || [])[0];
+  if (!model || !ios) return;
+  const key = `${model}:${ios}`;
+  const now = Date.now();
+  if (key === resourceKey && now < resourcePollAt) return;
+  resourceKey = key;
+  resourcePollAt = now + 5000;
+  try {
+    const res = await fetch(`/api/resources/status?model=${encodeURIComponent(model)}&ios=${encodeURIComponent(ios)}`);
+    const data = await res.json();
+    $("#firmware-state").textContent = data.state || "error";
+    $("#firmware-detail").textContent = data.error || (data.state === "ready" ?
+      `Verified and available: iOS ${ios} official IPSW.` : `Downloading iOS ${ios}: ${data.progress || 0}%`);
+    const downloading = data.state === "downloading";
+    $("#firmware-progress").classList.toggle("hidden", !downloading);
+    $("#firmware-fill").style.width = `${data.progress || 0}%`;
+  } catch (e) {
+    $("#firmware-state").textContent = "error";
+    $("#firmware-detail").textContent = "Unable to check restore resource availability.";
+  }
+}
+
 async function poll() {
   const st = await fetchStatus();
   if (st) {
     render(st);
+    pollResources(st);
     // Auto-open the intro requirements gate the moment the intro is on screen
     // (and no deep-link forced another screen/popup). Seen once; Close or the
     // intro Check-requirements button re-opens it.

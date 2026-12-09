@@ -67,6 +67,16 @@
       </section>
 
       <section class="action">
+        <div id="firmware-status" class="card firmware-status">
+          <div class="log-head">
+            <span class="log-title">Official restore resource</span>
+            <span class="log-badge" id="firmware-state">checking</span>
+          </div>
+          <div id="firmware-detail" class="firmware-detail">Checking availability&hellip;</div>
+          <div id="firmware-progress" class="progress-track hidden">
+            <div id="firmware-fill" class="progress-fill"></div>
+          </div>
+        </div>
         <button id="unlock-btn" class="btn">Unlock</button>
         <div id="progress-wrap" class="progress card hidden">
           <div class="progress-track">
